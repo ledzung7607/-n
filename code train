@@ -1,0 +1,75 @@
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense, Dropout
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.utils import load_img
+import matplotlib.pyplot as plt
+import numpy as np
+
+train_dir = "/content/drive/MyDrive/đồ ăn vn"
+
+img_width, img_height = 200, 200
+batch_size = 32
+
+train_datagen = ImageDataGenerator(
+    rescale=1.0/255,
+    rotation_range=30,
+    width_shift_range=0.2,
+    height_shift_range=0.2,
+    shear_range=0.2,
+    zoom_range=0.2,
+    horizontal_flip=True,
+    fill_mode="nearest"
+)
+
+train_generator = train_datagen.flow_from_directory(
+    train_dir,
+    target_size=(img_width, img_height),
+    batch_size=batch_size,
+    class_mode="categorical"
+)
+
+model = Sequential([
+    Conv2D(32, (3,3), activation="relu", input_shape=(img_width, img_height, 3)),
+    MaxPooling2D(2,2),
+    Conv2D(64, (3,3), activation="relu"),
+    MaxPooling2D(2,2),
+    Conv2D(128, (3,3), activation="relu"),
+    MaxPooling2D(2,2),
+    Flatten(),
+    Dense(128, activation="relu"),
+    Dropout(0.5),
+    Dense(train_generator.num_classes, activation="softmax")
+])
+
+model.compile(
+    optimizer="adam",
+    loss="categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+model.summary()
+
+epochs = 100
+history = model.fit(train_generator, epochs=epochs)
+
+plt.plot(history.history["accuracy"], label="Kết quả huấn luyện")
+plt.xlabel("Số lần học")
+plt.ylabel("Độ chính xác")
+plt.legend()
+plt.show()
+path = "/content/drive/MyDrive/đồ ăn vn/bánh mì/banh_mi_001.jpg"
+
+img = load_img(path, target_size=(img_width, img_height))
+plt.imshow(img)
+plt.show()
+
+img = np.array(img)
+img = img / 255.0
+img = np.expand_dims(img, axis=0)
+
+prediction = np.argmax(model.predict(img))
+
+class_labels = {v: k for k, v in train_generator.class_indices.items()}
+food_name = class_labels[prediction]
+
+print(f"Món ăn tiên đoán: {food_name}")
