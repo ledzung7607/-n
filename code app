@@ -1,0 +1,192 @@
+import streamlit as st
+import tensorflow as tf
+import numpy as np
+from PIL import Image
+
+st.set_page_config(
+    page_title="Nhận diện món ăn Việt",
+    page_icon="🍜",
+    layout="centered"
+)
+
+CLASS_NAMES = ["banh_mi", "bun_bo_hue", "com_tam", "goi_cuon", "pho_bo"]
+
+FOOD_NAMES = {
+    "banh_mi": "Bánh mì",
+    "bun_bo_hue": "Bún bò Huế",
+    "com_tam": "Cơm tấm",
+    "goi_cuon": "Gỏi cuốn",
+    "pho_bo": "Phở bò"
+}
+
+FOOD_BIO = {
+    "banh_mi": "Bánh mì là một trong những món ăn đường phố nổi tiếng nhất của Việt Nam. Món ăn này có phần vỏ bánh giòn, ruột mềm, thường được kẹp cùng pate, thịt nguội, chả lụa, thịt nướng, dưa leo, đồ chua, rau thơm và nước sốt. Bánh mì thể hiện sự kết hợp giữa ẩm thực truyền thống Việt Nam và ảnh hưởng từ văn hóa phương Tây, tạo nên hương vị vừa quen thuộc vừa đặc trưng. Nhờ sự tiện lợi, giá cả hợp lý và hương vị đa dạng, bánh mì được nhiều người yêu thích trong bữa sáng, bữa trưa hoặc các bữa ăn nhanh hằng ngày.",
+    "bun_bo_hue": "Bún bò Huế là món ăn đặc sản nổi tiếng của miền Trung Việt Nam, đặc biệt gắn liền với vùng đất Huế. Món ăn này có nước dùng đậm đà, thường được nấu từ xương bò, sả, mắm ruốc và nhiều loại gia vị để tạo nên mùi thơm đặc trưng. Sợi bún bò Huế thường to hơn bún thông thường, ăn kèm với thịt bò, chả, giò heo, rau sống và sa tế. Hương vị cay nhẹ, thơm nồng và đậm vị khiến bún bò Huế trở thành một món ăn tiêu biểu trong ẩm thực Việt Nam.",
+    "com_tam": "Cơm tấm là món ăn quen thuộc và rất phổ biến ở miền Nam Việt Nam, đặc biệt là tại Thành phố Hồ Chí Minh. Món ăn này được làm từ hạt gạo tấm, tức là phần gạo bị vỡ trong quá trình xay xát. Cơm tấm thường được ăn cùng sườn nướng, bì, chả trứng, trứng ốp la, đồ chua, dưa leo và nước mắm pha. Điểm hấp dẫn của cơm tấm nằm ở mùi thơm của sườn nướng, vị đậm đà của nước mắm và sự kết hợp hài hòa giữa nhiều nguyên liệu. Đây là món ăn có thể dùng cho bữa sáng, bữa trưa hoặc bữa tối.",
+    "goi_cuon": "Gỏi cuốn là món ăn truyền thống mang hương vị thanh nhẹ của Việt Nam. Món này thường gồm bánh tráng cuốn bên ngoài, bên trong có tôm, thịt, bún, rau sống, hẹ và các loại rau thơm. Gỏi cuốn không chiên qua dầu mỡ nên thường được xem là món ăn tươi mát, dễ ăn và phù hợp với nhiều lứa tuổi. Khi ăn, gỏi cuốn thường được chấm với tương đậu phộng hoặc nước mắm chua ngọt. Sự kết hợp giữa rau xanh, protein và nước chấm tạo nên hương vị hài hòa, vừa ngon miệng vừa nhẹ bụng.",
+    "pho_bo": "Phở bò là một trong những món ăn truyền thống tiêu biểu và nổi tiếng nhất của Việt Nam. Món ăn này gồm bánh phở mềm, thịt bò, hành lá, rau thơm và nước dùng được nấu từ xương bò trong nhiều giờ. Nước dùng phở thường có vị ngọt thanh, thơm mùi quế, hồi, gừng và hành nướng. Phở bò có thể được ăn kèm với rau sống, giá, chanh, ớt và các loại tương tùy khẩu vị. Không chỉ là một món ăn phổ biến trong đời sống hằng ngày, phở bò còn được xem là biểu tượng đặc trưng của ẩm thực Việt Nam."
+}
+
+st.markdown("""
+<style>
+#MainMenu {
+    visibility: hidden;
+}
+
+footer {
+    visibility: hidden;
+}
+
+header {
+    visibility: hidden;
+}
+
+.stDeployButton {
+    display: none;
+}
+
+[data-testid="stToolbar"] {
+    display: none;
+}
+
+.stApp {
+    background: linear-gradient(135deg, #fff7ed 0%, #ffe4e6 45%, #fdf2f8 100%);
+}
+
+.main-card {
+    background: rgba(255, 255, 255, 0.92);
+    padding: 32px;
+    border-radius: 28px;
+    box-shadow: 0 18px 45px rgba(0,0,0,0.13);
+    border: 1px solid rgba(255,255,255,0.8);
+}
+
+.title {
+    text-align: center;
+    font-size: 44px;
+    font-weight: 900;
+    color: #9f1239;
+    margin-bottom: 6px;
+}
+
+.subtitle {
+    text-align: center;
+    font-size: 17px;
+    color: #57534e;
+    margin-bottom: 26px;
+}
+
+.result-box {
+    background: linear-gradient(135deg, #fb7185, #f97316);
+    color: white;
+    padding: 24px;
+    border-radius: 24px;
+    margin-top: 22px;
+    text-align: center;
+    box-shadow: 0 12px 28px rgba(244, 63, 94, 0.28);
+}
+
+.result-label {
+    font-size: 17px;
+    opacity: 0.95;
+    margin-bottom: 8px;
+}
+
+.result-name {
+    font-size: 38px;
+    font-weight: 900;
+}
+
+.bio-box {
+    background: #fff1f2;
+    padding: 22px;
+    border-radius: 22px;
+    margin-top: 18px;
+    border-left: 7px solid #fb7185;
+    color: #44403c;
+    font-size: 16px;
+    line-height: 1.75;
+    text-align: justify;
+}
+
+.bio-title {
+    font-size: 22px;
+    font-weight: 900;
+    color: #9f1239;
+    margin-bottom: 10px;
+}
+
+.upload-note {
+    background: #fffbeb;
+    color: #78350f;
+    padding: 16px;
+    border-radius: 18px;
+    border-left: 6px solid #f59e0b;
+    margin-top: 16px;
+    font-size: 15px;
+}
+
+.footer-text {
+    text-align: center;
+    color: #78716c;
+    font-size: 13px;
+    margin-top: 30px;
+}
+</style>
+""", unsafe_allow_html=True)
+
+@st.cache_resource
+def load_food_model():
+    return tf.keras.models.load_model("food_classification_model.h5")
+
+model = load_food_model()
+
+st.markdown('<div class="main-card">', unsafe_allow_html=True)
+
+st.markdown('<div class="title">🍜 Vietnamese Food AI</div>', unsafe_allow_html=True)
+st.markdown('<div class="subtitle">Ứng dụng nhận diện món ăn Việt bằng mô hình CNN</div>', unsafe_allow_html=True)
+
+uploaded_file = st.file_uploader(
+    "Chọn ảnh món ăn để nhận diện",
+    type=["jpg", "jpeg", "png"]
+)
+
+if uploaded_file is not None:
+    image = Image.open(uploaded_file).convert("RGB")
+    st.image(image, caption="Ảnh món ăn đã upload", use_container_width=True)
+
+    img = image.resize((200, 200))
+    img_array = np.array(img) / 255.0
+    img_array = np.expand_dims(img_array, axis=0)
+
+    predictions = model.predict(img_array)
+    predicted_index = np.argmax(predictions[0])
+    predicted_class = CLASS_NAMES[predicted_index]
+
+    food_name = FOOD_NAMES[predicted_class]
+    food_bio = FOOD_BIO[predicted_class]
+
+    st.markdown(f"""
+    <div class="result-box">
+        <div class="result-label">Món ăn AI dự đoán là</div>
+        <div class="result-name">{food_name}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(f"""
+    <div class="bio-box">
+        <div class="bio-title">{food_name} là gì?</div>
+        {food_bio}
+    </div>
+    """, unsafe_allow_html=True)
+
+else:
+    st.markdown("""
+    <div class="upload-note">
+        Hãy upload một ảnh món ăn Việt Nam. Ứng dụng sẽ xử lý ảnh về kích thước 200x200 và dùng mô hình CNN để dự đoán món ăn.
+    </div>
+    """, unsafe_allow_html=True)
+
+st.markdown('<div class="footer-text">Vietnamese Dishes Recognition | CNN Model | Image size 200x200</div>', unsafe_allow_html=True)
+
+st.markdown('</div>', unsafe_allow_html=True)
